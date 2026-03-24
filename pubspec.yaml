@@ -1,0 +1,56 @@
+name: testapp
+description: "A new Flutter project."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # Supabase
+  supabase_flutter: ^2.8.4
+  google_sign_in: ^6.2.2
+  sign_in_with_apple: ^6.1.4
+  crypto: ^3.0.6
+
+  # State management & routing
+  flutter_bloc: ^8.1.6
+  equatable: ^2.0.5
+  go_router: ^14.6.2
+
+  # Dependency injection
+  get_it: ^8.0.3
+
+  # Agora RTC (real-time video streaming)
+  agora_rtc_engine: ^6.3.2
+
+  # Camera & Media
+  camera: ^0.11.0+2
+  permission_handler: ^11.3.1
+  video_player: ^2.9.2
+
+  # Background service
+  flutter_local_notifications: ^18.0.1
+
+  # Audio
+  just_audio: ^0.9.40
+
+  # Secure storage
+  flutter_secure_storage: ^9.2.2
+
+  # Utils
+  uuid: ^4.5.1
+  path_provider: ^2.1.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
