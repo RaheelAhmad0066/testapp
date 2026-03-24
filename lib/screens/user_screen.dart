@@ -59,8 +59,9 @@ class _UserScreenState extends State<UserScreen> {
           IconButton(
             icon: const Icon(Icons.logout_rounded,
                 color: AppColors.textSecondary),
-            onPressed: () {
-              stopBackgroundService();
+            onPressed: () async {
+              await stopBackgroundService();
+              if (!context.mounted) return;
               context.read<AgoraBloc>().add(const AgoraLeaveAll());
               context.read<AuthBloc>().add(const AuthLogoutRequested());
               context.go('/login');
@@ -81,32 +82,66 @@ class _UserScreenState extends State<UserScreen> {
               }
             },
           ),
-          // Join Agora when request accepted
+          // Join Agora when request accepted — also start foreground service
           BlocListener<StreamRequestBloc, StreamRequestState>(
             listenWhen: (prev, curr) =>
                 curr is StreamRequestActive &&
                 prev is! StreamRequestActive,
             listener: (context, state) {
               if (state is StreamRequestActive) {
-                final req = state.request;
-                final channelName = req['channel_name'] as String;
-                final cameraType =
-                    req['camera_type'] as String? ?? 'back';
-                final audioEnabled =
-                    req['audio_enabled'] as bool? ?? true;
-
-                // Don't rejoin if already in this channel
+                final channelName = state.channelName;
                 final ms =
                     context.read<AgoraBloc>().state as AgoraMultiState;
                 if (ms.session(channelName) != null ||
                     ms.isLoading(channelName)) return;
 
+                // Start foreground service so stream survives background
+                startStreamService();
+
                 context.read<AgoraBloc>().add(AgoraJoinChannel(
                       channelName: channelName,
                       isPublisher: true,
-                      cameraType: cameraType,
-                      audioEnabled: audioEnabled,
+                      cameraType: state.cameraType,
+                      audioEnabled: state.audioEnabled,
                     ));
+              }
+            },
+          ),
+          // Owner changed controls mid-stream — apply to user's engine
+          BlocListener<StreamRequestBloc, StreamRequestState>(
+            listenWhen: (prev, curr) {
+              if (curr is! StreamRequestActive || prev is! StreamRequestActive) {
+                return false;
+              }
+              return curr.cameraType != prev.cameraType ||
+                  curr.flashOn != prev.flashOn ||
+                  curr.audioEnabled != prev.audioEnabled;
+            },
+            listener: (context, state) {
+              if (state is! StreamRequestActive) return;
+              final ms =
+                  context.read<AgoraBloc>().state as AgoraMultiState;
+              final session = ms.session(state.channelName);
+              if (session == null) return;
+
+              // Camera changed?
+              final newFront = state.cameraType == 'front';
+              if (session.isFrontCamera != newFront) {
+                context
+                    .read<AgoraBloc>()
+                    .add(AgoraSwitchCamera(state.channelName));
+              }
+              // Flash changed?
+              if (session.flashOn != state.flashOn) {
+                context
+                    .read<AgoraBloc>()
+                    .add(AgoraFlashToggled(state.channelName));
+              }
+              // Audio changed?
+              if (session.audioEnabled != state.audioEnabled) {
+                context
+                    .read<AgoraBloc>()
+                    .add(AgoraAudioToggled(state.channelName));
               }
             },
           ),

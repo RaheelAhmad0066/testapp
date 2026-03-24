@@ -12,6 +12,7 @@ import 'core/constants/app_constants.dart';
 import 'core/di/injection.dart';
 import 'core/theme/app_theme.dart';
 import 'router.dart';
+import 'services/background_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,7 @@ void main() async {
   );
 
   setupDependencies();
+  await initBackgroundService();
   runApp(const MyApp());
 }
 

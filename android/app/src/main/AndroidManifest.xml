@@ -59,6 +59,12 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- Foreground service — keeps Agora stream alive in background -->
+        <service
+            android:name=".StreamForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

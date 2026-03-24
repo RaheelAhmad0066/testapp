@@ -18,6 +18,7 @@ class StreamRequestBloc extends Bloc<StreamRequestEvent, StreamRequestState> {
     on<StreamRequestReceived>(_onReceived);
     on<StreamRequestAccepted>(_onAccepted);
     on<StreamRequestDeclined>(_onDeclined);
+    on<StreamRequestControlsUpdated>(_onControlsUpdated);
     on<StreamRequestEnded>(_onEnded);
   }
 
@@ -34,13 +35,18 @@ class StreamRequestBloc extends Bloc<StreamRequestEvent, StreamRequestState> {
         return;
       }
       final status = req['status'] as String;
-      dev.log('[StreamRequestBloc] incoming status: $status | id: ${req['id']}');
+      dev.log('[StreamRequestBloc] incoming: status=$status camera=${req['camera_type']} flash=${req['flash_on']}');
 
       if (status == 'pending') {
         add(StreamRequestReceived(req));
       } else if (status == 'accepted') {
-        // Resume active stream (e.g. app restart or reconnect)
-        add(StreamRequestReceived(req));
+        if (state is StreamRequestActive) {
+          // Already active — check if controls changed
+          add(StreamRequestControlsUpdated(req));
+        } else {
+          // Resume after reconnect
+          add(StreamRequestReceived(req));
+        }
       } else if (status == 'ended' || status == 'declined') {
         add(const StreamRequestEnded());
       }
@@ -53,19 +59,17 @@ class StreamRequestBloc extends Bloc<StreamRequestEvent, StreamRequestState> {
     dev.log('[StreamRequestBloc] _onReceived status=$status');
 
     if (status == 'accepted') {
-      // Already accepted (e.g. reconnect) — go straight to active
       emit(StreamRequestActive(event.request));
     } else if (state is StreamRequestIdle) {
       emit(StreamRequestPending(event.request));
     }
-    // If already pending/active, ignore duplicate events
   }
 
   Future<void> _onAccepted(
       StreamRequestAccepted event, Emitter<StreamRequestState> emit) async {
     if (state is! StreamRequestPending) return;
     final req = (state as StreamRequestPending).request;
-    dev.log('[StreamRequestBloc] accepting request: ${req['id']}');
+    dev.log('[StreamRequestBloc] accepting: ${req['id']}');
     await _streamRepo.respondToRequest(req['id'] as String, 'accepted');
     emit(StreamRequestActive(req));
   }
@@ -76,6 +80,26 @@ class StreamRequestBloc extends Bloc<StreamRequestEvent, StreamRequestState> {
     final req = (state as StreamRequestPending).request;
     await _streamRepo.respondToRequest(req['id'] as String, 'declined');
     emit(const StreamRequestIdle());
+  }
+
+  /// Owner changed camera_type or flash_on — apply to user's Agora engine
+  void _onControlsUpdated(
+      StreamRequestControlsUpdated event, Emitter<StreamRequestState> emit) {
+    if (state is! StreamRequestActive) return;
+    final prev = state as StreamRequestActive;
+    final newReq = event.request;
+
+    final prevCamera = prev.cameraType;
+    final newCamera = newReq['camera_type'] as String? ?? 'back';
+    final prevFlash = prev.flashOn;
+    final newFlash = newReq['flash_on'] as bool? ?? false;
+    final prevAudio = prev.audioEnabled;
+    final newAudio = newReq['audio_enabled'] as bool? ?? true;
+
+    dev.log('[StreamRequestBloc] controls updated: camera $prevCamera→$newCamera flash $prevFlash→$newFlash audio $prevAudio→$newAudio');
+
+    // Emit updated state — UserScreen BlocListener will apply changes to Agora
+    emit(StreamRequestActive(newReq));
   }
 
   void _onEnded(

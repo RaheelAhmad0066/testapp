@@ -28,6 +28,13 @@ class StreamRequestDeclined extends StreamRequestEvent {
   const StreamRequestDeclined();
 }
 
+class StreamRequestControlsUpdated extends StreamRequestEvent {
+  final Map<String, dynamic> request;
+  const StreamRequestControlsUpdated(this.request);
+  @override
+  List<Object?> get props => [request];
+}
+
 class StreamRequestEnded extends StreamRequestEvent {
   const StreamRequestEnded();
 }

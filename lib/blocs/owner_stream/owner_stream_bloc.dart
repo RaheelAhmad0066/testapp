@@ -184,6 +184,30 @@ class OwnerStreamBloc extends Bloc<OwnerStreamEvent, OwnerStreamState> {
     }
   }
 
+  /// Send camera switch command to user via Supabase
+  Future<void> sendCameraSwitch(String channelName, String cameraType) async {
+    final entry = state.entries.values
+        .where((e) => e.channelName == channelName)
+        .firstOrNull;
+    if (entry?.requestId == null) return;
+    await _repo.sendCameraSwitch(
+      requestId: entry!.requestId!,
+      cameraType: cameraType,
+    );
+  }
+
+  /// Send flash toggle command to user via Supabase
+  Future<void> sendFlashToggle(String channelName, bool flashOn) async {
+    final entry = state.entries.values
+        .where((e) => e.channelName == channelName)
+        .firstOrNull;
+    if (entry?.requestId == null) return;
+    await _repo.sendFlashToggle(
+      requestId: entry!.requestId!,
+      flashOn: flashOn,
+    );
+  }
+
   @override
   Future<void> close() async {
     for (final sub in _subs.values) {

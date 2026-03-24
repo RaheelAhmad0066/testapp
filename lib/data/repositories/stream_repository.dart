@@ -53,15 +53,41 @@ class StreamRepository {
         .eq('id', requestId);
   }
 
-  /// Owner updates camera/audio controls mid-stream
+  /// Owner updates camera/audio/flash controls mid-stream
   Future<void> updateControls({
     required String requestId,
     required String cameraType,
     required bool audioEnabled,
+    bool? flashOn,
+  }) async {
+    final payload = <String, dynamic>{
+      'camera_type': cameraType,
+      'audio_enabled': audioEnabled,
+    };
+    if (flashOn != null) payload['flash_on'] = flashOn;
+    await _client
+        .from(AppConstants.streamRequestsTable)
+        .update(payload)
+        .eq('id', requestId);
+  }
+
+  /// Owner sends a camera switch command to a specific user
+  Future<void> sendCameraSwitch({
+    required String requestId,
+    required String cameraType,
   }) async {
     await _client.from(AppConstants.streamRequestsTable).update({
       'camera_type': cameraType,
-      'audio_enabled': audioEnabled,
+    }).eq('id', requestId);
+  }
+
+  /// Owner sends a flash toggle command to a specific user
+  Future<void> sendFlashToggle({
+    required String requestId,
+    required bool flashOn,
+  }) async {
+    await _client.from(AppConstants.streamRequestsTable).update({
+      'flash_on': flashOn,
     }).eq('id', requestId);
   }
 

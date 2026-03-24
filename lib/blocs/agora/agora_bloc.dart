@@ -207,14 +207,46 @@ class AgoraBloc extends Bloc<AgoraEvent, AgoraState> {
     final s = _ms.sessions[ch];
     if (s == null) return;
     final newMic = !s.ownerMicEnabled;
-    // Owner is audience — mute/unmute their local mic
     await _engines[ch]?.muteLocalAudioStream(!newMic);
-    // Also publish owner audio so user can hear
     await _engines[ch]?.updateChannelMediaOptions(ChannelMediaOptions(
       publishMicrophoneTrack: newMic,
     ));
     final newSessions = Map<String, StreamSession>.from(_ms.sessions);
     newSessions[ch] = s.copyWith(ownerMicEnabled: newMic);
+    emit(_ms.copyWith(sessions: newSessions));
+  }
+
+  Future<void> _onRemoteUserMuteToggle(
+      AgoraRemoteUserMuteToggled event, Emitter<AgoraState> emit) async {
+    final ch = event.channelName;
+    final s = _ms.sessions[ch];
+    if (s == null) return;
+    final newMuted = !s.remoteUserMuted;
+    // Mute/unmute the remote user's audio stream on owner's side
+    if (s.remoteUid != null) {
+      await _engines[ch]?.muteRemoteAudioStream(
+        uid: s.remoteUid!,
+        mute: newMuted,
+      );
+    }
+    final newSessions = Map<String, StreamSession>.from(_ms.sessions);
+    newSessions[ch] = s.copyWith(remoteUserMuted: newMuted);
+    emit(_ms.copyWith(sessions: newSessions));
+  }
+
+  Future<void> _onOwnerMicToggleAll(
+      AgoraOwnerMicToggledAll event, Emitter<AgoraState> emit) async {
+    final newSessions = Map<String, StreamSession>.from(_ms.sessions);
+    for (final ch in _ms.sessions.keys) {
+      final s = _ms.sessions[ch]!;
+      if (!s.isPublisher) {
+        await _engines[ch]?.muteLocalAudioStream(!event.enabled);
+        await _engines[ch]?.updateChannelMediaOptions(ChannelMediaOptions(
+          publishMicrophoneTrack: event.enabled,
+        ));
+        newSessions[ch] = s.copyWith(ownerMicEnabled: event.enabled);
+      }
+    }
     emit(_ms.copyWith(sessions: newSessions));
   }
 
