@@ -145,12 +145,15 @@ class _UserScreenState extends State<UserScreen> {
               }
             },
           ),
-          // Leave Agora when stream ends
+          // Leave Agora when stream ends — stop foreground service
           BlocListener<StreamRequestBloc, StreamRequestState>(
             listenWhen: (prev, curr) =>
                 curr is StreamRequestIdle &&
                 prev is! StreamRequestIdle,
             listener: (context, state) {
+              // Stop foreground service
+              stopStreamService();
+
               final ms =
                   context.read<AgoraBloc>().state as AgoraMultiState;
               for (final s in ms.sessions.values) {
