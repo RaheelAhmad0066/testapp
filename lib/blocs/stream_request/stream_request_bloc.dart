@@ -38,7 +38,10 @@ class StreamRequestBloc extends Bloc<StreamRequestEvent, StreamRequestState> {
       dev.log('[StreamRequestBloc] incoming: status=$status camera=${req['camera_type']} flash=${req['flash_on']}');
 
       if (status == 'pending') {
-        add(StreamRequestReceived(req));
+        // Only fire if not already pending for this same request
+        if (state is! StreamRequestPending) {
+          add(StreamRequestReceived(req));
+        }
       } else if (status == 'accepted') {
         if (state is StreamRequestActive) {
           // Already active — check if controls changed

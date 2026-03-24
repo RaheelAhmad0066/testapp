@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_constants.dart';
@@ -93,26 +94,103 @@ class StreamRepository {
 
   /// Watch incoming requests for a user (realtime)
   Stream<Map<String, dynamic>?> watchIncomingRequest(String userId) {
-    return _client
-        .from(AppConstants.streamRequestsTable)
-        .stream(primaryKey: ['id'])
-        .eq('target_user_id', userId)
-        .order('created_at', ascending: false)
-        .map((rows) {
-          // Return the latest pending/accepted request
-          final active = rows.where((r) =>
-              r['status'] == 'pending' || r['status'] == 'accepted').toList();
-          return active.isNotEmpty ? active.first : null;
-        });
+    final controller = StreamController<Map<String, dynamic>?>.broadcast();
+
+    // Fetch initial active request
+    Future<void> fetchLatest() async {
+      final rows = await _client
+          .from(AppConstants.streamRequestsTable)
+          .select()
+          .eq('target_user_id', userId)
+          .inFilter('status', ['pending', 'accepted'])
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (!controller.isClosed) {
+        controller.add(rows.isNotEmpty ? rows.first : null);
+      }
+    }
+
+    fetchLatest();
+
+    // Listen to INSERT (new request) and UPDATE (status/controls change)
+    final channel = _client
+        .channel('incoming_request_$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: AppConstants.streamRequestsTable,
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'target_user_id',
+            value: userId,
+          ),
+          callback: (payload) {
+            if (!controller.isClosed) controller.add(payload.newRecord);
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: AppConstants.streamRequestsTable,
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'target_user_id',
+            value: userId,
+          ),
+          callback: (payload) {
+            if (!controller.isClosed) controller.add(payload.newRecord);
+          },
+        )
+        .subscribe();
+
+    controller.onCancel = () {
+      _client.removeChannel(channel);
+      controller.close();
+    };
+
+    return controller.stream;
   }
 
-  /// Watch a specific request (owner watches for acceptance)
+  /// Watch a specific request (owner watches for acceptance) — true Realtime push
   Stream<Map<String, dynamic>?> watchRequest(String requestId) {
-    return _client
+    final controller = StreamController<Map<String, dynamic>?>.broadcast();
+
+    // Fetch initial state immediately
+    _client
         .from(AppConstants.streamRequestsTable)
-        .stream(primaryKey: ['id'])
+        .select()
         .eq('id', requestId)
-        .map((rows) => rows.isNotEmpty ? rows.first : null);
+        .maybeSingle()
+        .then((row) {
+      if (!controller.isClosed) controller.add(row);
+    });
+
+    // Subscribe to realtime UPDATE events for this row
+    final channel = _client
+        .channel('stream_request_$requestId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: AppConstants.streamRequestsTable,
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: requestId,
+          ),
+          callback: (payload) {
+            if (!controller.isClosed) {
+              controller.add(payload.newRecord);
+            }
+          },
+        )
+        .subscribe();
+
+    controller.onCancel = () {
+      _client.removeChannel(channel);
+      controller.close();
+    };
+
+    return controller.stream;
   }
 
   /// Get active request sent by owner to a user

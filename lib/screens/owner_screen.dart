@@ -549,6 +549,13 @@ class _WatchTabState extends State<_WatchTab> {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AgoraBloc, AgoraState>(
+      buildWhen: (prev, curr) {
+        // Only rebuild when sessions or loading changes
+        if (prev is AgoraMultiState && curr is AgoraMultiState) {
+          return prev.sessions != curr.sessions || prev.loading != curr.loading;
+        }
+        return true;
+      },
       builder: (context, agoraState) {
         final ms = agoraState as AgoraMultiState;
         final sessions =
@@ -613,12 +620,15 @@ class _WatchTabState extends State<_WatchTab> {
             return Stack(
               children: [
                 s.remoteUid != null
-                    ? AgoraVideoView(
-                        controller: VideoViewController.remote(
-                          rtcEngine: s.engine,
-                          canvas: VideoCanvas(uid: s.remoteUid),
-                          connection:
-                              RtcConnection(channelId: s.channelName),
+                    ? RepaintBoundary(
+                        child: AgoraVideoView(
+                          key: ValueKey('zoom_${s.channelName}_${s.remoteUid}'),
+                          controller: VideoViewController.remote(
+                            rtcEngine: s.engine,
+                            canvas: VideoCanvas(uid: s.remoteUid),
+                            connection:
+                                RtcConnection(channelId: s.channelName),
+                          ),
                         ),
                       )
                     : _WaitingView(channelName: s.channelName),
@@ -667,12 +677,16 @@ class _WatchTabState extends State<_WatchTab> {
                   fit: StackFit.expand,
                   children: [
                     s.remoteUid != null
-                        ? AgoraVideoView(
-                            controller: VideoViewController.remote(
-                              rtcEngine: s.engine,
-                              canvas: VideoCanvas(uid: s.remoteUid),
-                              connection: RtcConnection(
-                                  channelId: s.channelName),
+                        ? RepaintBoundary(
+                            child: AgoraVideoView(
+                              key: ValueKey(
+                                  'grid_${s.channelName}_${s.remoteUid}'),
+                              controller: VideoViewController.remote(
+                                rtcEngine: s.engine,
+                                canvas: VideoCanvas(uid: s.remoteUid),
+                                connection: RtcConnection(
+                                    channelId: s.channelName),
+                              ),
                             ),
                           )
                         : _WaitingView(channelName: s.channelName),
