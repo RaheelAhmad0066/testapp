@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -50,186 +50,33 @@ class _LoginScreenState extends State<LoginScreen> {
         },
         builder: (context, state) {
           final loading = state is AuthLoading;
+          final isWide = MediaQuery.of(context).size.width >= 768;
+
+          if (isWide) {
+            return _WideLoginLayout(
+              loading: loading,
+              formKey: _formKey,
+              emailCtrl: _emailCtrl,
+              passCtrl: _passCtrl,
+              obscure: _obscure,
+              onToggleObscure: () => setState(() => _obscure = !_obscure),
+              onLogin: _login,
+            );
+          }
+
           return SingleChildScrollView(
             child: Column(
               children: [
-                // ── Gradient header ──────────────────────────────────────
-                Container(
-                  width: double.infinity,
-                  height: 260,
-                  decoration: const BoxDecoration(
-                    gradient: kGradient,
-                    borderRadius: BorderRadius.only(
-                      bottomLeft: Radius.circular(40),
-                      bottomRight: Radius.circular(40),
-                    ),
-                  ),
-                  child: SafeArea(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.security_rounded,
-                              size: 40, color: Colors.white),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text('Surveillance App',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        Text('Sign in to continue',
-                            style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.8),
-                                fontSize: 14)),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // ── Form area ────────────────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 8),
-                        const Text('Welcome Back',
-                            style: TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        const Text('Enter your credentials',
-                            style: TextStyle(
-                                color: AppColors.textSecondary, fontSize: 13)),
-                        const SizedBox(height: 28),
-
-                        _Field(
-                          controller: _emailCtrl,
-                          label: 'Email',
-                          icon: Icons.email_outlined,
-                          keyboardType: TextInputType.emailAddress,
-                          validator: (v) => v == null || !v.contains('@')
-                              ? 'Enter valid email'
-                              : null,
-                        ),
-                        const SizedBox(height: 16),
-                        _Field(
-                          controller: _passCtrl,
-                          label: 'Password',
-                          icon: Icons.lock_outline,
-                          obscure: _obscure,
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                              color: AppColors.textSecondary,
-                              size: 20,
-                            ),
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
-                          ),
-                          validator: (v) => v == null || v.length < 6
-                              ? 'Min 6 characters'
-                              : null,
-                        ),
-                        const SizedBox(height: 28),
-
-                        // Sign In button
-                        _GradientButton(
-                          label: 'Sign In',
-                          loading: loading,
-                          onTap: _login,
-                        ),
-                        const SizedBox(height: 20),
-
-                        // ── Divider + social (only when Google is configured) ──
-                        if (!AppConstants.googleClientId.startsWith('YOUR_')) ...[
-                          Row(
-                            children: [
-                              const Expanded(child: Divider()),
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 12),
-                                child: Text('or continue with',
-                                    style: TextStyle(
-                                        color: AppColors.textSecondary
-                                            .withValues(alpha: 0.7),
-                                        fontSize: 12)),
-                              ),
-                              const Expanded(child: Divider()),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          // Only show Google button when client IDs are configured
-                          if (!AppConstants.googleClientId.startsWith('YOUR_'))
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _SocialButton(
-                                    label: 'Google',
-                                    icon: Icons.g_mobiledata_rounded,
-                                    iconColor: const Color(0xFFEA4335),
-                                    loading: loading,
-                                    onTap: () => context
-                                        .read<AuthBloc>()
-                                        .add(const AuthGoogleSignInRequested()),
-                                  ),
-                                ),
-                                if (Platform.isIOS) ...[
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: _SocialButton(
-                                      label: 'Apple',
-                                      icon: Icons.apple_rounded,
-                                      iconColor: Colors.black,
-                                      loading: loading,
-                                      onTap: () => context
-                                          .read<AuthBloc>()
-                                          .add(const AuthAppleSignInRequested()),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          const SizedBox(height: 8),
-                        ],
-                        const SizedBox(height: 24),
-
-                        Center(
-                          child: TextButton(
-                            onPressed: () => context.go('/register'),
-                            child: RichText(
-                              text: const TextSpan(
-                                text: "Don't have an account? ",
-                                style:
-                                    TextStyle(color: AppColors.textSecondary),
-                                children: [
-                                  TextSpan(
-                                    text: 'Register',
-                                    style: TextStyle(
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.bold),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                _LoginHeader(),
+                _LoginForm(
+                  formKey: _formKey,
+                  emailCtrl: _emailCtrl,
+                  passCtrl: _passCtrl,
+                  obscure: _obscure,
+                  loading: loading,
+                  onToggleObscure: () =>
+                      setState(() => _obscure = !_obscure),
+                  onLogin: _login,
                 ),
               ],
             ),
@@ -240,8 +87,271 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-// ── Shared widgets ────────────────────────────────────────────────────────────
+// ── Wide layout ───────────────────────────────────────────────────────────────
+class _WideLoginLayout extends StatelessWidget {
+  final bool loading;
+  final GlobalKey<FormState> formKey;
+  final TextEditingController emailCtrl;
+  final TextEditingController passCtrl;
+  final bool obscure;
+  final VoidCallback onToggleObscure;
+  final VoidCallback onLogin;
 
+  const _WideLoginLayout({
+    required this.loading,
+    required this.formKey,
+    required this.emailCtrl,
+    required this.passCtrl,
+    required this.obscure,
+    required this.onToggleObscure,
+    required this.onLogin,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        // Left panel — gradient
+        Expanded(
+          child: Container(
+            decoration: const BoxDecoration(gradient: kGradient),
+            child: const Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.security_rounded, size: 80, color: Colors.white),
+                SizedBox(height: 24),
+                Text('Surveillance App',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold)),
+                SizedBox(height: 8),
+                Text('Monitor. Control. Secure.',
+                    style: TextStyle(
+                        color: Colors.white70, fontSize: 15)),
+              ],
+            ),
+          ),
+        ),
+        // Right panel — form
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(40),
+                child: _LoginForm(
+                  formKey: formKey,
+                  emailCtrl: emailCtrl,
+                  passCtrl: passCtrl,
+                  obscure: obscure,
+                  loading: loading,
+                  onToggleObscure: onToggleObscure,
+                  onLogin: onLogin,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Header (mobile only) ──────────────────────────────────────────────────────
+class _LoginHeader extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      height: 260,
+      decoration: const BoxDecoration(
+        gradient: kGradient,
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(40),
+          bottomRight: Radius.circular(40),
+        ),
+      ),
+      child: SafeArea(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.security_rounded,
+                  size: 40, color: Colors.white),
+            ),
+            const SizedBox(height: 16),
+            const Text('Surveillance App',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text('Sign in to continue',
+                style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.8),
+                    fontSize: 14)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Login form ────────────────────────────────────────────────────────────────
+class _LoginForm extends StatelessWidget {
+  final GlobalKey<FormState> formKey;
+  final TextEditingController emailCtrl;
+  final TextEditingController passCtrl;
+  final bool obscure;
+  final bool loading;
+  final VoidCallback onToggleObscure;
+  final VoidCallback onLogin;
+
+  const _LoginForm({
+    required this.formKey,
+    required this.emailCtrl,
+    required this.passCtrl,
+    required this.obscure,
+    required this.loading,
+    required this.onToggleObscure,
+    required this.onLogin,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(28),
+      child: Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 8),
+            const Text('Welcome Back',
+                style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            const Text('Enter your credentials',
+                style: TextStyle(
+                    color: AppColors.textSecondary, fontSize: 13)),
+            const SizedBox(height: 28),
+            _Field(
+              controller: emailCtrl,
+              label: 'Email',
+              icon: Icons.email_outlined,
+              keyboardType: TextInputType.emailAddress,
+              validator: (v) =>
+                  v == null || !v.contains('@') ? 'Enter valid email' : null,
+            ),
+            const SizedBox(height: 16),
+            _Field(
+              controller: passCtrl,
+              label: 'Password',
+              icon: Icons.lock_outline,
+              obscure: obscure,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  obscure ? Icons.visibility_off : Icons.visibility,
+                  color: AppColors.textSecondary,
+                  size: 20,
+                ),
+                onPressed: onToggleObscure,
+              ),
+              validator: (v) =>
+                  v == null || v.length < 6 ? 'Min 6 characters' : null,
+            ),
+            const SizedBox(height: 28),
+            _GradientButton(
+              label: 'Sign In',
+              loading: loading,
+              onTap: onLogin,
+            ),
+            const SizedBox(height: 20),
+            if (!AppConstants.googleClientId.startsWith('YOUR_')) ...[
+              Row(
+                children: [
+                  const Expanded(child: Divider()),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('or continue with',
+                        style: TextStyle(
+                            color: AppColors.textSecondary
+                                .withValues(alpha: 0.7),
+                            fontSize: 12)),
+                  ),
+                  const Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SocialButton(
+                      label: 'Google',
+                      icon: Icons.g_mobiledata_rounded,
+                      iconColor: const Color(0xFFEA4335),
+                      loading: loading,
+                      onTap: () => context
+                          .read<AuthBloc>()
+                          .add(const AuthGoogleSignInRequested()),
+                    ),
+                  ),
+                  if (!kIsWeb &&
+                      defaultTargetPlatform == TargetPlatform.iOS) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _SocialButton(
+                        label: 'Apple',
+                        icon: Icons.apple_rounded,
+                        iconColor: Colors.black,
+                        loading: loading,
+                        onTap: () => context
+                            .read<AuthBloc>()
+                            .add(const AuthAppleSignInRequested()),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 24),
+            Center(
+              child: TextButton(
+                onPressed: () => context.go('/register'),
+                child: RichText(
+                  text: const TextSpan(
+                    text: "Don't have an account? ",
+                    style: TextStyle(color: AppColors.textSecondary),
+                    children: [
+                      TextSpan(
+                        text: 'Register',
+                        style: TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Shared widgets ────────────────────────────────────────────────────────────
 class _Field extends StatelessWidget {
   final TextEditingController controller;
   final String label;
@@ -350,7 +460,8 @@ class _SocialButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.textSecondary.withValues(alpha: 0.3)),
+          border: Border.all(
+              color: AppColors.textSecondary.withValues(alpha: 0.3)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.05),

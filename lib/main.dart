@@ -40,12 +40,21 @@ class MyApp extends StatelessWidget {
         BlocProvider(create: (_) => sl<StreamRequestBloc>()),
         BlocProvider(create: (_) => sl<OwnerStreamBloc>()),
       ],
-      child: MaterialApp.router(
-        title: 'Surveillance App',
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(),
-        routerConfig: appRouter,
-      ),
+      child: const _AppRoot(),
+    );
+  }
+}
+
+class _AppRoot extends StatelessWidget {
+  const _AppRoot();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp.router(
+      title: 'Surveillance App',
+      debugShowCheckedModeBanner: false,
+      theme: buildAppTheme(),
+      routerConfig: appRouter,
     );
   }
 }

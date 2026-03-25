@@ -1,4 +1,3 @@
-import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,9 @@ import '../blocs/owner_stream/owner_stream_bloc.dart';
 import '../core/di/injection.dart';
 import '../core/theme/app_theme.dart';
 import '../data/repositories/recording_repository.dart';
+
+import 'owner_video_mobile.dart'
+    if (dart.library.html) 'owner_video_web.dart';
 
 class OwnerScreen extends StatefulWidget {
   const OwnerScreen({super.key});
@@ -64,6 +66,7 @@ class _OwnerScreenState extends State<OwnerScreen>
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
+          elevation: 0,
           title: Row(
             children: [
               Container(
@@ -107,12 +110,8 @@ class _OwnerScreenState extends State<OwnerScreen>
             labelStyle:
                 const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             tabs: const [
-              Tab(
-                  icon: Icon(Icons.tune_rounded, size: 20),
-                  text: 'Controllers'),
-              Tab(
-                  icon: Icon(Icons.videocam_rounded, size: 20),
-                  text: 'Watch'),
+              Tab(icon: Icon(Icons.tune_rounded, size: 20), text: 'Controllers'),
+              Tab(icon: Icon(Icons.videocam_rounded, size: 20), text: 'Watch'),
             ],
           ),
         ),
@@ -135,6 +134,7 @@ class _ControllersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isWide = MediaQuery.of(context).size.width >= 768;
     final repo = sl<RecordingRepository>();
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: repo.watchUsers(),
@@ -164,35 +164,128 @@ class _ControllersTab extends StatelessWidget {
         return BlocBuilder<OwnerStreamBloc, OwnerStreamState>(
           builder: (context, ownerState) {
             final userIds = users.map((u) => u['id'] as String).toList();
-
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _BroadcastControlCard(
-                    ownerId: ownerId,
-                    userIds: userIds,
-                    ownerState: ownerState,
-                  ),
-                  const SizedBox(height: 20),
-                  const Text('User Status',
-                      style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 10),
-                  ...users.map((data) {
-                    final userId = data['id'] as String;
-                    final entry = ownerState.entryFor(userId);
-                    return _UserStatusRow(data: data, entry: entry);
-                  }),
-                ],
+            final content = SingleChildScrollView(
+              padding: EdgeInsets.all(isWide ? 24 : 16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1000),
+                  child: isWide
+                      ? _WideControllersLayout(
+                          ownerId: ownerId,
+                          userIds: userIds,
+                          users: users,
+                          ownerState: ownerState,
+                        )
+                      : _NarrowControllersLayout(
+                          ownerId: ownerId,
+                          userIds: userIds,
+                          users: users,
+                          ownerState: ownerState,
+                        ),
+                ),
               ),
             );
+            return content;
           },
         );
       },
+    );
+  }
+}
+
+class _WideControllersLayout extends StatelessWidget {
+  final String ownerId;
+  final List<String> userIds;
+  final List<Map<String, dynamic>> users;
+  final OwnerStreamState ownerState;
+
+  const _WideControllersLayout({
+    required this.ownerId,
+    required this.userIds,
+    required this.users,
+    required this.ownerState,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 380,
+          child: _BroadcastControlCard(
+            ownerId: ownerId,
+            userIds: userIds,
+            ownerState: ownerState,
+          ),
+        ),
+        const SizedBox(width: 28),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.people_rounded,
+                      color: AppColors.primary, size: 18),
+                  const SizedBox(width: 8),
+                  Text('Users (${users.length})',
+                      style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ...users.map((data) {
+                final userId = data['id'] as String;
+                final entry = ownerState.entryFor(userId);
+                return _UserStatusRow(data: data, entry: entry);
+              }),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NarrowControllersLayout extends StatelessWidget {
+  final String ownerId;
+  final List<String> userIds;
+  final List<Map<String, dynamic>> users;
+  final OwnerStreamState ownerState;
+
+  const _NarrowControllersLayout({
+    required this.ownerId,
+    required this.userIds,
+    required this.users,
+    required this.ownerState,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _BroadcastControlCard(
+          ownerId: ownerId,
+          userIds: userIds,
+          ownerState: ownerState,
+        ),
+        const SizedBox(height: 20),
+        const Text('User Status',
+            style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        ...users.map((data) {
+          final userId = data['id'] as String;
+          final entry = ownerState.entryFor(userId);
+          return _UserStatusRow(data: data, entry: entry);
+        }),
+      ],
     );
   }
 }
@@ -214,20 +307,22 @@ class _BroadcastControlCard extends StatelessWidget {
     final anyActive = ownerState.anyActive;
 
     return Card(
+      elevation: 3,
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Header
             Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                       gradient: kGradient, shape: BoxShape.circle),
                   child: const Icon(Icons.broadcast_on_personal_rounded,
-                      color: Colors.white, size: 20),
+                      color: Colors.white, size: 22),
                 ),
                 const SizedBox(width: 12),
                 const Expanded(
@@ -241,8 +336,7 @@ class _BroadcastControlCard extends StatelessWidget {
                               fontWeight: FontWeight.bold)),
                       Text('Settings apply to all users',
                           style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 11)),
+                              color: AppColors.textSecondary, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -252,54 +346,75 @@ class _BroadcastControlCard extends StatelessWidget {
             const Divider(height: 1),
             const SizedBox(height: 16),
 
-            // Camera toggle
+            // Camera row
+            const Text('Camera',
+                style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500)),
+            const SizedBox(height: 8),
             Row(
               children: [
-                const Text('Camera:',
-                    style: TextStyle(
-                        color: AppColors.textSecondary, fontSize: 13)),
+                Expanded(
+                  child: _ToggleChip(
+                    label: 'Back Camera',
+                    icon: Icons.camera_rear_rounded,
+                    selected: ownerState.cameraType == 'back',
+                    onTap: () {
+                      context
+                          .read<OwnerStreamBloc>()
+                          .add(const OwnerStreamCameraChanged('back'));
+                      if (anyActive) {
+                        context.read<OwnerStreamBloc>().updateAllControls();
+                      }
+                    },
+                  ),
+                ),
                 const SizedBox(width: 10),
-                _ToggleChip(
-                  label: 'Back',
-                  selected: ownerState.cameraType == 'back',
-                  onTap: () {
-                    context
-                        .read<OwnerStreamBloc>()
-                        .add(const OwnerStreamCameraChanged('back'));
-                    if (anyActive) {
-                      context.read<OwnerStreamBloc>().updateAllControls();
-                    }
-                  },
-                ),
-                const SizedBox(width: 8),
-                _ToggleChip(
-                  label: 'Front',
-                  selected: ownerState.cameraType == 'front',
-                  onTap: () {
-                    context
-                        .read<OwnerStreamBloc>()
-                        .add(const OwnerStreamCameraChanged('front'));
-                    if (anyActive) {
-                      context.read<OwnerStreamBloc>().updateAllControls();
-                    }
-                  },
-                ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () {
-                    context.read<OwnerStreamBloc>().add(
-                        OwnerStreamAudioChanged(!ownerState.audioEnabled));
-                    if (anyActive) {
-                      context.read<OwnerStreamBloc>().updateAllControls();
-                    }
-                  },
-                  child: _AudioChip(enabled: ownerState.audioEnabled),
+                Expanded(
+                  child: _ToggleChip(
+                    label: 'Front Camera',
+                    icon: Icons.camera_front_rounded,
+                    selected: ownerState.cameraType == 'front',
+                    onTap: () {
+                      context
+                          .read<OwnerStreamBloc>()
+                          .add(const OwnerStreamCameraChanged('front'));
+                      if (anyActive) {
+                        context.read<OwnerStreamBloc>().updateAllControls();
+                      }
+                    },
+                  ),
                 ),
               ],
             ),
+            const SizedBox(height: 14),
+
+            // Audio row
+            const Text('Audio',
+                style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500)),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: GestureDetector(
+                onTap: () {
+                  context.read<OwnerStreamBloc>().add(
+                      OwnerStreamAudioChanged(!ownerState.audioEnabled));
+                  if (anyActive) {
+                    context.read<OwnerStreamBloc>().updateAllControls();
+                  }
+                },
+                child: _AudioChip(enabled: ownerState.audioEnabled),
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Divider(height: 1),
             const SizedBox(height: 16),
 
-            // Request / End All
+            // Action button
             SizedBox(
               width: double.infinity,
               child: anyActive
@@ -308,7 +423,7 @@ class _BroadcastControlCard extends StatelessWidget {
                         side: const BorderSide(color: AppColors.error),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       icon: const Icon(Icons.stop_circle_rounded,
                           size: 18, color: AppColors.error),
@@ -329,22 +444,21 @@ class _BroadcastControlCard extends StatelessWidget {
                         backgroundColor: AppColors.primary,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       icon: const Icon(Icons.send_rounded,
                           size: 18, color: Colors.white),
                       label: Text(
-                        'Request Stream to All (${userIds.length})',
+                        'Request Stream (${userIds.length} users)',
                         style: const TextStyle(
                             color: Colors.white, fontSize: 13),
                       ),
-                      onPressed: () =>
-                          context.read<OwnerStreamBloc>().add(
-                                OwnerStreamBroadcastSent(
-                                  ownerId: ownerId,
-                                  userIds: userIds,
-                                ),
-                              ),
+                      onPressed: () => context.read<OwnerStreamBloc>().add(
+                            OwnerStreamBroadcastSent(
+                              ownerId: ownerId,
+                              userIds: userIds,
+                            ),
+                          ),
                     ),
             ),
           ],
@@ -374,7 +488,6 @@ class _UserStatusRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            // Avatar with initial
             Container(
               width: 40,
               height: 40,
@@ -403,7 +516,6 @@ class _UserStatusRow extends StatelessWidget {
                     ),
             ),
             const SizedBox(width: 12),
-            // Name + email + status
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,17 +540,15 @@ class _UserStatusRow extends StatelessWidget {
                 ],
               ),
             ),
-            // Per-stream controls when accepted
             if (entry.isAccepted && entry.channelName != null)
               BlocBuilder<AgoraBloc, AgoraState>(
                 builder: (context, agoraState) {
                   final ms = agoraState as AgoraMultiState;
                   final session = ms.session(entry.channelName!);
                   if (session == null) return const SizedBox.shrink();
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
+                  return Wrap(
+                    spacing: 5,
                     children: [
-                      // Camera switch
                       _SmallCtrlBtn(
                         icon: session.isFrontCamera
                             ? Icons.camera_front_rounded
@@ -446,19 +556,16 @@ class _UserStatusRow extends StatelessWidget {
                         active: true,
                         tooltip: session.isFrontCamera ? 'Front' : 'Back',
                         onTap: () {
-                          // Send command to user via Supabase
                           final newCamera =
                               session.isFrontCamera ? 'back' : 'front';
-                          context.read<OwnerStreamBloc>().sendCameraSwitch(
-                              entry.channelName!, newCamera);
-                          // Update local state for UI
+                          context
+                              .read<OwnerStreamBloc>()
+                              .sendCameraSwitch(entry.channelName!, newCamera);
                           context
                               .read<AgoraBloc>()
                               .add(AgoraSwitchCamera(entry.channelName!));
                         },
                       ),
-                      const SizedBox(width: 5),
-                      // Flash
                       _SmallCtrlBtn(
                         icon: session.flashOn
                             ? Icons.flash_on_rounded
@@ -466,17 +573,13 @@ class _UserStatusRow extends StatelessWidget {
                         active: session.flashOn,
                         tooltip: 'Flash',
                         onTap: () {
-                          // Send command to user via Supabase
                           context.read<OwnerStreamBloc>().sendFlashToggle(
                               entry.channelName!, !session.flashOn);
-                          // Update local state for UI
                           context
                               .read<AgoraBloc>()
                               .add(AgoraFlashToggled(entry.channelName!));
                         },
                       ),
-                      const SizedBox(width: 5),
-                      // Mute user voice
                       _SmallCtrlBtn(
                         icon: session.remoteUserMuted
                             ? Icons.volume_off_rounded
@@ -488,8 +591,6 @@ class _UserStatusRow extends StatelessWidget {
                         onTap: () => context.read<AgoraBloc>().add(
                             AgoraRemoteUserMuteToggled(entry.channelName!)),
                       ),
-                      const SizedBox(width: 5),
-                      // Owner mic → this user
                       _SmallCtrlBtn(
                         icon: session.ownerMicEnabled
                             ? Icons.record_voice_over_rounded
@@ -500,8 +601,6 @@ class _UserStatusRow extends StatelessWidget {
                             .read<AgoraBloc>()
                             .add(AgoraOwnerMicToggled(entry.channelName!)),
                       ),
-                      const SizedBox(width: 5),
-                      // End this stream
                       _SmallCtrlBtn(
                         icon: Icons.stop_circle_rounded,
                         active: true,
@@ -520,14 +619,12 @@ class _UserStatusRow extends StatelessWidget {
                   );
                 },
               ),
-            // Recordings
             IconButton(
               icon: const Icon(Icons.video_library_rounded,
                   color: AppColors.primary, size: 18),
               onPressed: () => context.go('/owner/recordings/$userId'),
               padding: EdgeInsets.zero,
-              constraints:
-                  const BoxConstraints(minWidth: 32, minHeight: 32),
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             ),
           ],
         ),
@@ -548,11 +645,13 @@ class _WatchTabState extends State<_WatchTab> {
 
   @override
   Widget build(BuildContext context) {
+    final isWide = MediaQuery.of(context).size.width >= 768;
+
     return BlocBuilder<AgoraBloc, AgoraState>(
       buildWhen: (prev, curr) {
-        // Only rebuild when sessions or loading changes
         if (prev is AgoraMultiState && curr is AgoraMultiState) {
-          return prev.sessions != curr.sessions || prev.loading != curr.loading;
+          return prev.sessions != curr.sessions ||
+              prev.loading != curr.loading;
         }
         return true;
       },
@@ -561,10 +660,9 @@ class _WatchTabState extends State<_WatchTab> {
         final sessions =
             ms.sessions.values.where((s) => !s.isPublisher).toList();
 
-        // If zoomed channel was removed, reset
         if (_zoomedChannel != null && ms.session(_zoomedChannel!) == null) {
-          WidgetsBinding.instance
-              .addPostFrameCallback((_) => setState(() => _zoomedChannel = null));
+          WidgetsBinding.instance.addPostFrameCallback(
+              (_) => setState(() => _zoomedChannel = null));
         }
 
         if (ms.loading.values.any((v) => v) && sessions.isEmpty) {
@@ -619,20 +717,7 @@ class _WatchTabState extends State<_WatchTab> {
           if (s != null) {
             return Stack(
               children: [
-                s.remoteUid != null
-                    ? RepaintBoundary(
-                        child: AgoraVideoView(
-                          key: ValueKey('zoom_${s.channelName}_${s.remoteUid}'),
-                          controller: VideoViewController.remote(
-                            rtcEngine: s.engine,
-                            canvas: VideoCanvas(uid: s.remoteUid),
-                            connection:
-                                RtcConnection(channelId: s.channelName),
-                          ),
-                        ),
-                      )
-                    : _WaitingView(channelName: s.channelName),
-                // Back button
+                buildRemoteVideoView(s),
                 Positioned(
                   top: 14,
                   left: 14,
@@ -650,18 +735,21 @@ class _WatchTabState extends State<_WatchTab> {
                   ),
                 ),
                 _LiveBadge(top: 14, right: 14),
-                // Full controls overlay
                 _ZoomedStreamControls(session: s),
               ],
             );
           }
         }
 
-        // Grid view
+        // Responsive grid
+        final crossAxisCount = isWide
+            ? (MediaQuery.of(context).size.width >= 1200 ? 3 : 2)
+            : 2;
+
         return GridView.builder(
           padding: const EdgeInsets.all(12),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
             childAspectRatio: 0.75,
@@ -676,20 +764,7 @@ class _WatchTabState extends State<_WatchTab> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    s.remoteUid != null
-                        ? RepaintBoundary(
-                            child: AgoraVideoView(
-                              key: ValueKey(
-                                  'grid_${s.channelName}_${s.remoteUid}'),
-                              controller: VideoViewController.remote(
-                                rtcEngine: s.engine,
-                                canvas: VideoCanvas(uid: s.remoteUid),
-                                connection: RtcConnection(
-                                    channelId: s.channelName),
-                              ),
-                            ),
-                          )
-                        : _WaitingView(channelName: s.channelName),
+                    buildRemoteVideoView(s),
                     _LiveBadge(top: 8, left: 8),
                     Positioned(
                       bottom: 8,
@@ -715,7 +790,7 @@ class _WatchTabState extends State<_WatchTab> {
   }
 }
 
-// ── Zoomed stream controls — full controls overlay ────────────────────────────
+// ── Zoomed stream controls ────────────────────────────────────────────────────
 class _ZoomedStreamControls extends StatelessWidget {
   final StreamSession session;
   const _ZoomedStreamControls({required this.session});
@@ -728,8 +803,7 @@ class _ZoomedStreamControls extends StatelessWidget {
       left: 0,
       right: 0,
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.bottomCenter,
@@ -743,7 +817,6 @@ class _ZoomedStreamControls extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Row 1: camera, flash, user mute, owner mic
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
@@ -802,20 +875,18 @@ class _ZoomedStreamControls extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            // Row 2: Speak to All + End stream
             Row(
               children: [
                 Expanded(
                   child: GestureDetector(
                     onTap: () {
-                      // Toggle owner mic on ALL streams
-                      final allOn = context
+                      final allOn =
+                          context.read<AgoraBloc>().state as AgoraMultiState;
+                      final anyMicOn =
+                          allOn.sessions.values.any((s) => s.ownerMicEnabled);
+                      context
                           .read<AgoraBloc>()
-                          .state as AgoraMultiState;
-                      final anyMicOn = allOn.sessions.values
-                          .any((s) => s.ownerMicEnabled);
-                      context.read<AgoraBloc>().add(
-                          AgoraOwnerMicToggledAll(!anyMicOn));
+                          .add(AgoraOwnerMicToggledAll(!anyMicOn));
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -958,33 +1029,8 @@ class _SmallCtrlBtn extends StatelessWidget {
         child: Icon(icon, color: color, size: 15),
       ),
     );
-    if (tooltip != null) {
-      return Tooltip(message: tooltip!, child: btn);
-    }
+    if (tooltip != null) return Tooltip(message: tooltip!, child: btn);
     return btn;
-  }
-}
-
-class _WaitingView extends StatelessWidget {
-  final String channelName;
-  const _WaitingView({required this.channelName});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.black,
-      child: const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(color: Colors.white54),
-            SizedBox(height: 10),
-            Text('Waiting for camera...',
-                style: TextStyle(color: Colors.white54, fontSize: 12)),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -1047,32 +1093,45 @@ class _StatusBadge extends StatelessWidget {
 
 class _ToggleChip extends StatelessWidget {
   final String label;
+  final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
   const _ToggleChip(
-      {required this.label, required this.selected, required this.onTap});
+      {required this.label, required this.selected, required this.onTap, this.icon});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: selected
               ? AppColors.primary
               : AppColors.primary.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
               color: selected
                   ? AppColors.primary
                   : AppColors.primary.withValues(alpha: 0.3)),
         ),
-        child: Text(label,
-            style: TextStyle(
-                color: selected ? Colors.white : AppColors.primary,
-                fontSize: 12,
-                fontWeight: FontWeight.w500)),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 15,
+                  color: selected ? Colors.white : AppColors.primary),
+              const SizedBox(width: 6),
+            ],
+            Text(label,
+                style: TextStyle(
+                    color: selected ? Colors.white : AppColors.primary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500)),
+          ],
+        ),
       ),
     );
   }
@@ -1084,31 +1143,53 @@ class _AudioChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: enabled
-            ? AppColors.primary.withValues(alpha: 0.1)
-            : AppColors.error.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-        border:
-            Border.all(color: enabled ? AppColors.primary : AppColors.error),
+            ? AppColors.primary.withValues(alpha: 0.08)
+            : AppColors.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+            color: enabled ? AppColors.primary : AppColors.error),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
             enabled ? Icons.mic_rounded : Icons.mic_off_rounded,
             size: 16,
             color: enabled ? AppColors.primary : AppColors.error,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 8),
           Text(
-            enabled ? 'Audio On' : 'Audio Off',
+            enabled ? 'Audio Enabled' : 'Audio Disabled',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: enabled ? AppColors.primary : AppColors.error,
               fontWeight: FontWeight.w500,
+            ),
+          ),
+          const Spacer(),
+          Container(
+            width: 36,
+            height: 20,
+            decoration: BoxDecoration(
+              color: enabled
+                  ? AppColors.primary
+                  : AppColors.textSecondary.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 150),
+              alignment: enabled ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                width: 16,
+                height: 16,
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: const BoxDecoration(
+                    color: Colors.white, shape: BoxShape.circle),
+              ),
             ),
           ),
         ],

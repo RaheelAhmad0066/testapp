@@ -48,10 +48,63 @@ class _RegisterScreenState extends State<RegisterScreen> {
           }
         },
         builder: (context, state) {
+          final loading = state is AuthLoading;
+          final isWide = MediaQuery.of(context).size.width >= 768;
+
+          if (isWide) {
+            return Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    decoration: const BoxDecoration(gradient: kGradient),
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.person_add_rounded,
+                            size: 80, color: Colors.white),
+                        SizedBox(height: 24),
+                        Text('Join Surveillance',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold)),
+                        SizedBox(height: 8),
+                        Text('Create your account',
+                            style: TextStyle(
+                                color: Colors.white70, fontSize: 15)),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(40),
+                        child: _RegisterForm(
+                          formKey: _formKey,
+                          emailCtrl: _emailCtrl,
+                          passCtrl: _passCtrl,
+                          obscure: _obscure,
+                          loading: loading,
+                          role: _role,
+                          onToggleObscure: () =>
+                              setState(() => _obscure = !_obscure),
+                          onRoleChanged: (r) => setState(() => _role = r),
+                          onRegister: _register,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
+
           return SingleChildScrollView(
             child: Column(
               children: [
-                // Header
                 Container(
                   width: double.infinity,
                   height: 240,
@@ -70,7 +123,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           width: 72,
                           height: 72,
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
+                            color: Colors.white.withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(Icons.person_add_rounded,
@@ -86,111 +139,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                 ),
-
-                Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 8),
-                        const Text('Get Started',
-                            style: TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        const Text('Fill in your details below',
-                            style: TextStyle(
-                                color: AppColors.textSecondary, fontSize: 13)),
-                        const SizedBox(height: 28),
-
-                        _Field(
-                          controller: _emailCtrl,
-                          label: 'Email',
-                          icon: Icons.email_outlined,
-                          keyboardType: TextInputType.emailAddress,
-                          validator: (v) => v == null || !v.contains('@')
-                              ? 'Enter valid email'
-                              : null,
-                        ),
-                        const SizedBox(height: 16),
-                        _Field(
-                          controller: _passCtrl,
-                          label: 'Password',
-                          icon: Icons.lock_outline,
-                          obscure: _obscure,
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscure ? Icons.visibility_off : Icons.visibility,
-                              color: AppColors.textSecondary,
-                              size: 20,
-                            ),
-                            onPressed: () => setState(() => _obscure = !_obscure),
-                          ),
-                          validator: (v) => v == null || v.length < 6
-                              ? 'Min 6 characters'
-                              : null,
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Role selector
-                        const Text('Select Role',
-                            style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500)),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            _RoleTile(
-                              label: 'Owner',
-                              icon: Icons.admin_panel_settings_outlined,
-                              selected: _role == 'owner',
-                              onTap: () => setState(() => _role = 'owner'),
-                            ),
-                            const SizedBox(width: 12),
-                            _RoleTile(
-                              label: 'User',
-                              icon: Icons.person_outline_rounded,
-                              selected: _role == 'user',
-                              onTap: () => setState(() => _role = 'user'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 28),
-
-                        _GradientButton(
-                          label: 'Create Account',
-                          loading: state is AuthLoading,
-                          onTap: _register,
-                        ),
-                        const SizedBox(height: 20),
-
-                        Center(
-                          child: TextButton(
-                            onPressed: () => context.go('/login'),
-                            child: RichText(
-                              text: const TextSpan(
-                                text: 'Already have an account? ',
-                                style:
-                                    TextStyle(color: AppColors.textSecondary),
-                                children: [
-                                  TextSpan(
-                                    text: 'Sign In',
-                                    style: TextStyle(
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.bold),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                _RegisterForm(
+                  formKey: _formKey,
+                  emailCtrl: _emailCtrl,
+                  passCtrl: _passCtrl,
+                  obscure: _obscure,
+                  loading: loading,
+                  role: _role,
+                  onToggleObscure: () =>
+                      setState(() => _obscure = !_obscure),
+                  onRoleChanged: (r) => setState(() => _role = r),
+                  onRegister: _register,
                 ),
               ],
             ),
@@ -201,6 +160,133 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
+// ── Register form ─────────────────────────────────────────────────────────────
+class _RegisterForm extends StatelessWidget {
+  final GlobalKey<FormState> formKey;
+  final TextEditingController emailCtrl;
+  final TextEditingController passCtrl;
+  final bool obscure;
+  final bool loading;
+  final String role;
+  final VoidCallback onToggleObscure;
+  final ValueChanged<String> onRoleChanged;
+  final VoidCallback onRegister;
+
+  const _RegisterForm({
+    required this.formKey,
+    required this.emailCtrl,
+    required this.passCtrl,
+    required this.obscure,
+    required this.loading,
+    required this.role,
+    required this.onToggleObscure,
+    required this.onRoleChanged,
+    required this.onRegister,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(28),
+      child: Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 8),
+            const Text('Get Started',
+                style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            const Text('Fill in your details below',
+                style: TextStyle(
+                    color: AppColors.textSecondary, fontSize: 13)),
+            const SizedBox(height: 28),
+            _Field(
+              controller: emailCtrl,
+              label: 'Email',
+              icon: Icons.email_outlined,
+              keyboardType: TextInputType.emailAddress,
+              validator: (v) =>
+                  v == null || !v.contains('@') ? 'Enter valid email' : null,
+            ),
+            const SizedBox(height: 16),
+            _Field(
+              controller: passCtrl,
+              label: 'Password',
+              icon: Icons.lock_outline,
+              obscure: obscure,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  obscure ? Icons.visibility_off : Icons.visibility,
+                  color: AppColors.textSecondary,
+                  size: 20,
+                ),
+                onPressed: onToggleObscure,
+              ),
+              validator: (v) =>
+                  v == null || v.length < 6 ? 'Min 6 characters' : null,
+            ),
+            const SizedBox(height: 20),
+            const Text('Select Role',
+                style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500)),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                _RoleTile(
+                  label: 'Owner',
+                  icon: Icons.admin_panel_settings_outlined,
+                  selected: role == 'owner',
+                  onTap: () => onRoleChanged('owner'),
+                ),
+                const SizedBox(width: 12),
+                _RoleTile(
+                  label: 'User',
+                  icon: Icons.person_outline_rounded,
+                  selected: role == 'user',
+                  onTap: () => onRoleChanged('user'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 28),
+            _GradientButton(
+              label: 'Create Account',
+              loading: loading,
+              onTap: onRegister,
+            ),
+            const SizedBox(height: 20),
+            Center(
+              child: TextButton(
+                onPressed: () => context.go('/login'),
+                child: RichText(
+                  text: const TextSpan(
+                    text: 'Already have an account? ',
+                    style: TextStyle(color: AppColors.textSecondary),
+                    children: [
+                      TextSpan(
+                        text: 'Sign In',
+                        style: TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Shared widgets ────────────────────────────────────────────────────────────
 class _RoleTile extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -224,7 +310,7 @@ class _RoleTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.primary.withOpacity(0.08)
+                ? AppColors.primary.withValues(alpha: 0.08)
                 : const Color(0xFFF5F8FF),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
@@ -235,12 +321,16 @@ class _RoleTile extends StatelessWidget {
           child: Column(
             children: [
               Icon(icon,
-                  color: selected ? AppColors.primary : AppColors.textSecondary,
+                  color: selected
+                      ? AppColors.primary
+                      : AppColors.textSecondary,
                   size: 26),
               const SizedBox(height: 6),
               Text(label,
                   style: TextStyle(
-                    color: selected ? AppColors.primary : AppColors.textSecondary,
+                    color: selected
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
                     fontSize: 13,
                     fontWeight:
                         selected ? FontWeight.w600 : FontWeight.normal,
@@ -312,7 +402,7 @@ class _GradientButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withOpacity(0.3),
+              color: AppColors.primary.withValues(alpha: 0.3),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
