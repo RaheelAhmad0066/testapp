@@ -13,7 +13,6 @@ class AuthRepository {
 
   User? get currentUser => _client.auth.currentUser;
 
-  /// Returns error message or null on success
   Future<String?> login(String email, String password) async {
     try {
       await _client.auth.signInWithPassword(
@@ -28,7 +27,8 @@ class AuthRepository {
     }
   }
 
-  Future<String?> register(String email, String password, String role) async {
+  /// User registration — always role=user, saves name
+  Future<String?> register(String name, String email, String password) async {
     try {
       final res = await _client.auth.signUp(
         email: email.trim(),
@@ -36,11 +36,11 @@ class AuthRepository {
       );
       if (res.user == null) return 'Registration failed.';
 
-      // Save profile with role
       await _client.from(AppConstants.profilesTable).insert({
         'id': res.user!.id,
         'email': email.trim(),
-        'role': role,
+        'name': name.trim(),
+        'role': AppConstants.roleUser,
         'is_recording': false,
       });
       return null;
@@ -53,15 +53,69 @@ class AuthRepository {
     }
   }
 
+  /// Owner step 1 — verify email+password, then send email OTP
+  Future<String?> ownerLoginStep1(String email, String password) async {
+    // Verify credentials first
+    try {
+      await _client.auth.signInWithPassword(
+        email: email.trim(),
+        password: password,
+      );
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Login failed. Try again.';
+    }
+
+    // Check role is owner
+    final user = _client.auth.currentUser;
+    if (user == null) return 'Login failed.';
+    final data = await getUserData(user.id);
+    if (data?['role'] != AppConstants.roleOwner) {
+      await _client.auth.signOut();
+      return 'Access denied. Not an owner account.';
+    }
+
+    // Sign out temporarily — will re-auth after OTP
+    await _client.auth.signOut();
+
+    // Send OTP to owner's email (token-based, not magic link)
+    try {
+      await _client.auth.signInWithOtp(
+        email: email.trim(),
+        shouldCreateUser: false,
+        emailRedirectTo: '',
+      );
+      return null;
+    } on AuthException catch (e) {
+      return 'OTP send failed: ${e.message}';
+    } catch (_) {
+      return 'Failed to send OTP.';
+    }
+  }
+
+  /// Owner step 2 — verify email OTP
+  Future<String?> ownerVerifyOtp(String email, String otp) async {
+    try {
+      await _client.auth.verifyOTP(
+        email: email,
+        token: otp,
+        type: OtpType.email,
+      );
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'OTP verification failed.';
+    }
+  }
+
   Future<void> logout() => _client.auth.signOut();
 
-  /// Google Sign-In → Supabase
   Future<String?> signInWithGoogle() async {
-    // Guard: client IDs not yet configured
     if (AppConstants.googleClientId.startsWith('YOUR_') ||
         AppConstants.googleServerClientId.startsWith('YOUR_')) {
-      return 'Google Sign-In is not configured yet.\n'
-          'Add your Client IDs in app_constants.dart.';
+      return 'Google Sign-In is not configured yet.';
     }
     try {
       final googleUser = await GoogleSignIn(
@@ -94,12 +148,10 @@ class AuthRepository {
     }
   }
 
-  /// Apple Sign-In → Supabase
   Future<String?> signInWithApple() async {
     try {
       final rawNonce = _generateNonce();
-      final hashedNonce =
-          sha256.convert(utf8.encode(rawNonce)).toString();
+      final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
 
       final credential = await SignInWithApple.getAppleIDCredential(
         scopes: [
@@ -127,7 +179,6 @@ class AuthRepository {
     }
   }
 
-  /// Make sure profile row exists after social login
   Future<void> _ensureProfile() async {
     final user = _client.auth.currentUser;
     if (user == null) return;
@@ -142,6 +193,7 @@ class AuthRepository {
       await _client.from(AppConstants.profilesTable).insert({
         'id': user.id,
         'email': user.email ?? '',
+        'name': user.userMetadata?['full_name'] ?? '',
         'role': AppConstants.roleUser,
         'is_recording': false,
       });

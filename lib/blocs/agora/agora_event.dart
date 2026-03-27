@@ -93,3 +93,22 @@ class _AgoraRemoteLeft extends AgoraEvent {
   @override
   List<Object?> get props => [channelName, uid];
 }
+
+// Screen share — user starts sharing screen
+class AgoraScreenShareStarted extends AgoraEvent {
+  final String channelName;
+  final int resultCode;
+  final String intentData;
+  const AgoraScreenShareStarted(this.channelName,
+      {required this.resultCode, required this.intentData});
+  @override
+  List<Object?> get props => [channelName, resultCode, intentData];
+}
+
+// Screen share — user stops sharing
+class AgoraScreenShareStopped extends AgoraEvent {
+  final String channelName;
+  const AgoraScreenShareStopped(this.channelName);
+  @override
+  List<Object?> get props => [channelName];
+}

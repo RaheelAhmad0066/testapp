@@ -7,7 +7,6 @@ class AppConstants {
       'sb_publishable_m3PhpLz3issGgGMuQtOqRw_bNDC-YQd';
 
   // Google Sign-In
-  // Get from: console.cloud.google.com → OAuth 2.0 Client IDs
   static const String googleClientId =
       'YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com';
   static const String googleServerClientId =
@@ -16,6 +15,10 @@ class AppConstants {
   // Agora RTC
   static const String agoraAppId = 'bd8afc9e1caf4b638fe6e723fb6893be';
   static const String agoraAppCertificate = 'fe4a5c3ddfca4fb38f0de6f50e4ff6d3';
+
+  // Owner credentials (fixed — only one owner)
+  static const String ownerEmail = 'owner@surveillance.app';
+  static const String ownerPhone = '+923354100585'; // change to real number
 
   // Supabase tables
   static const String profilesTable = 'profiles';
@@ -37,6 +40,7 @@ class AppConstants {
   // Routes
   static const String routeLogin = '/login';
   static const String routeRegister = '/register';
+  static const String routeOwnerLogin = '/owner-login';
   static const String routeOwner = '/owner';
   static const String routeUser = '/user';
 }

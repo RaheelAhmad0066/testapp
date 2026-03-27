@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as dev;
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../data/repositories/stream_repository.dart';
@@ -25,12 +26,14 @@ class OwnerStreamBloc extends Bloc<OwnerStreamEvent, OwnerStreamState> {
   /// Broadcast: send request to every user simultaneously
   Future<void> _onBroadcastSent(
       OwnerStreamBroadcastSent event, Emitter<OwnerStreamState> emit) async {
+    dev.log('[OwnerStreamBloc] broadcast to ${event.userIds.length} users');
     for (final userId in event.userIds) {
       final existing = state.entries[userId];
-      // Skip if already active for this user
-      if (existing != null && existing.isActive) continue;
+      if (existing != null && existing.isActive) {
+        dev.log('[OwnerStreamBloc] skip $userId — already active');
+        continue;
+      }
 
-      // Mark pending immediately
       emit(state.withEntry(UserStreamEntry(userId: userId, status: 'pending')));
 
       final channelName = await _repo.sendRequest(
@@ -39,12 +42,17 @@ class OwnerStreamBloc extends Bloc<OwnerStreamEvent, OwnerStreamState> {
         cameraType: state.cameraType,
         audioEnabled: state.audioEnabled,
       );
+      dev.log('[OwnerStreamBloc] sendRequest → channelName=$channelName for $userId');
+
       if (channelName == null) {
+        dev.log('[OwnerStreamBloc] ❌ sendRequest failed for $userId');
         emit(state.withEntry(UserStreamEntry(userId: userId, status: '')));
         continue;
       }
 
       final req = await _repo.getActiveRequest(event.ownerId, userId);
+      dev.log('[OwnerStreamBloc] getActiveRequest → ${req?['id']} for $userId');
+
       if (req == null) {
         emit(state.withEntry(UserStreamEntry(userId: userId, status: '')));
         continue;

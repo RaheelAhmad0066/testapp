@@ -641,7 +641,13 @@ class _WatchTab extends StatefulWidget {
 }
 
 class _WatchTabState extends State<_WatchTab> {
-  String? _zoomedChannel;
+  final _zoomedChannel = ValueNotifier<String?>(null);
+
+  @override
+  void dispose() {
+    _zoomedChannel.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -660,9 +666,11 @@ class _WatchTabState extends State<_WatchTab> {
         final sessions =
             ms.sessions.values.where((s) => !s.isPublisher).toList();
 
-        if (_zoomedChannel != null && ms.session(_zoomedChannel!) == null) {
-          WidgetsBinding.instance.addPostFrameCallback(
-              (_) => setState(() => _zoomedChannel = null));
+        // Reset zoom if session gone
+        if (_zoomedChannel.value != null &&
+            ms.session(_zoomedChannel.value!) == null) {
+          WidgetsBinding.instance
+              .addPostFrameCallback((_) => _zoomedChannel.value = null);
         }
 
         if (ms.loading.values.any((v) => v) && sessions.isEmpty) {
@@ -711,79 +719,121 @@ class _WatchTabState extends State<_WatchTab> {
           );
         }
 
-        // Zoomed view
-        if (_zoomedChannel != null) {
-          final s = ms.session(_zoomedChannel!);
-          if (s != null) {
-            return Stack(
-              children: [
-                buildRemoteVideoView(s),
-                Positioned(
-                  top: 14,
-                  left: 14,
-                  child: GestureDetector(
-                    onTap: () => setState(() => _zoomedChannel = null),
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(Icons.arrow_back_rounded,
-                          color: Colors.white, size: 20),
-                    ),
-                  ),
-                ),
-                _LiveBadge(top: 14, right: 14),
-                _ZoomedStreamControls(session: s),
-              ],
-            );
-          }
-        }
-
-        // Responsive grid
         final crossAxisCount = isWide
             ? (MediaQuery.of(context).size.width >= 1200 ? 3 : 2)
             : 2;
 
-        return GridView.builder(
-          padding: const EdgeInsets.all(12),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 0.75,
-          ),
-          itemCount: sessions.length,
-          itemBuilder: (context, i) {
-            final s = sessions[i];
-            return GestureDetector(
-              onTap: () => setState(() => _zoomedChannel = s.channelName),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Stack(
-                  fit: StackFit.expand,
+        // Grid + zoom overlay — video views never rebuild on zoom change
+        return Stack(
+          children: [
+            // ── Grid (always present, never rebuilds on zoom) ──────────────
+            GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 0.75,
+              ),
+              itemCount: sessions.length,
+              itemBuilder: (context, i) {
+                final s = sessions[i];
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      buildRemoteVideoView(s),
+                      _LiveBadge(top: 8, left: 8),
+                      // Screen share badge
+                      if (s.isScreenShare)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF6C3FC5),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.screen_share_rounded,
+                                    color: Colors.white, size: 10),
+                                SizedBox(width: 3),
+                                Text('SCREEN',
+                                    style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      // Tap overlay — only this rebuilds
+                      Positioned.fill(
+                        child: ValueListenableBuilder<String?>(
+                          valueListenable: _zoomedChannel,
+                          builder: (_, zoomed, __) => GestureDetector(
+                            onTap: () => _zoomedChannel.value = s.channelName,
+                            child: Container(color: Colors.transparent),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.black45,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Icon(Icons.zoom_out_map_rounded,
+                              color: Colors.white, size: 14),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+
+            // ── Zoom overlay — only renders when zoomed ────────────────────
+            ValueListenableBuilder<String?>(
+              valueListenable: _zoomedChannel,
+              builder: (_, zoomed, __) {
+                if (zoomed == null) return const SizedBox.shrink();
+                final s = ms.session(zoomed);
+                if (s == null) return const SizedBox.shrink();
+                return Stack(
                   children: [
                     buildRemoteVideoView(s),
-                    _LiveBadge(top: 8, left: 8),
                     Positioned(
-                      bottom: 8,
-                      right: 8,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: Colors.black45,
-                          borderRadius: BorderRadius.circular(6),
+                      top: 14,
+                      left: 14,
+                      child: GestureDetector(
+                        onTap: () => _zoomedChannel.value = null,
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Icon(Icons.arrow_back_rounded,
+                              color: Colors.white, size: 20),
                         ),
-                        child: const Icon(Icons.zoom_out_map_rounded,
-                            color: Colors.white, size: 14),
                       ),
                     ),
+                    _LiveBadge(top: 14, right: 14),
+                    _ZoomedStreamControls(session: s),
                   ],
-                ),
-              ),
-            );
-          },
+                );
+              },
+            ),
+          ],
         );
       },
     );

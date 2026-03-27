@@ -16,11 +16,12 @@ class StreamSession extends Equatable {
   final String channelName;
   final bool isPublisher;
   final int? remoteUid;
-  final bool audioEnabled;   // user mic (publisher side)
+  final bool audioEnabled;
   final bool isFrontCamera;
   final bool flashOn;
-  final bool ownerMicEnabled;   // owner speaks to user
-  final bool remoteUserMuted;   // owner muted the user's audio
+  final bool ownerMicEnabled;
+  final bool remoteUserMuted;
+  final bool isScreenShare;
 
   const StreamSession({
     required this.engine,
@@ -32,6 +33,7 @@ class StreamSession extends Equatable {
     this.flashOn = false,
     this.ownerMicEnabled = false,
     this.remoteUserMuted = false,
+    this.isScreenShare = false,
   });
 
   StreamSession copyWith({
@@ -53,12 +55,13 @@ class StreamSession extends Equatable {
       flashOn: flashOn ?? this.flashOn,
       ownerMicEnabled: ownerMicEnabled ?? this.ownerMicEnabled,
       remoteUserMuted: remoteUserMuted ?? this.remoteUserMuted,
+      isScreenShare: isScreenShare,
     );
   }
 
   @override
   List<Object?> get props =>
-      [channelName, isPublisher, remoteUid, audioEnabled, isFrontCamera, flashOn, ownerMicEnabled, remoteUserMuted];
+      [channelName, isPublisher, remoteUid, audioEnabled, isFrontCamera, flashOn, ownerMicEnabled, remoteUserMuted, isScreenShare];
 }
 
 class AgoraMultiState extends AgoraState {

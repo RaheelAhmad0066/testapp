@@ -1,19 +1,26 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/owner_screen.dart';
+import 'screens/owner_login_screen.dart';
 import 'screens/user_screen.dart';
 import 'screens/recordings_screen.dart';
 
 final appRouter = GoRouter(
-  initialLocation: '/login',
+  // Web opens owner login, mobile opens user login
+  initialLocation: kIsWeb ? '/owner-login' : '/login',
   redirect: (context, state) {
     final loggedIn = Supabase.instance.client.auth.currentUser != null;
-    final onAuth = state.matchedLocation == '/login' ||
-        state.matchedLocation == '/register';
+    final loc = state.matchedLocation;
+    final onAuth = loc == '/login' ||
+        loc == '/register' ||
+        loc == '/owner-login';
 
-    if (!loggedIn && !onAuth) return '/login';
+    if (!loggedIn && !onAuth) {
+      return kIsWeb ? '/owner-login' : '/login';
+    }
     return null;
   },
   routes: [
@@ -24,6 +31,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/register',
       builder: (context, state) => const RegisterScreen(),
+    ),
+    GoRoute(
+      path: '/owner-login',
+      builder: (context, state) => const OwnerLoginScreen(),
     ),
     GoRoute(
       path: '/owner',

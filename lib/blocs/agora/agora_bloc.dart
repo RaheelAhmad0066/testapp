@@ -31,6 +31,8 @@ class AgoraBloc extends Bloc<AgoraEvent, AgoraState> {
     on<AgoraOwnerMicToggledAll>(_onOwnerMicToggleAll);
     on<_AgoraRemoteJoined>(_onRemoteJoined);
     on<_AgoraRemoteLeft>(_onRemoteLeft);
+    on<AgoraScreenShareStarted>(_onScreenShareStart);
+    on<AgoraScreenShareStopped>(_onScreenShareStop);
   }
 
   AgoraMultiState get _ms => state is AgoraMultiState
@@ -280,5 +282,108 @@ class AgoraBloc extends Bloc<AgoraEvent, AgoraState> {
     }
     _engines.clear();
     return super.close();
+  }
+
+  Future<void> _onScreenShareStart(
+      AgoraScreenShareStarted event, Emitter<AgoraState> emit) async {
+    final ch = '${event.channelName}_screen';
+    dev.log('[AgoraBloc] Screen share start: $ch');
+
+    emit(_ms.copyWith(loading: {..._ms.loading, ch: true}));
+
+    try {
+      final tokenResult = await _streamRepo.fetchToken(
+        channelName: ch,
+        uid: 0,
+        isPublisher: true,
+      );
+      if (tokenResult == null) {
+        emit(_ms.copyWith(
+          loading: {..._ms.loading, ch: false},
+          errors: {..._ms.errors, ch: 'Token failed'},
+        ));
+        return;
+      }
+
+      await _engines[ch]?.leaveChannel();
+      await _engines[ch]?.release();
+
+      final engine = createAgoraRtcEngine();
+      _engines[ch] = engine;
+
+      await engine.initialize(
+          RtcEngineContext(appId: AppConstants.agoraAppId));
+      await engine.setChannelProfile(
+          ChannelProfileType.channelProfileLiveBroadcasting);
+      await engine.setClientRole(
+          role: ClientRoleType.clientRoleBroadcaster);
+      await engine.enableVideo();
+
+      engine.registerEventHandler(RtcEngineEventHandler(
+        onJoinChannelSuccess: (connection, elapsed) =>
+            dev.log('[AgoraBloc] ✅ screen share joined $ch'),
+        onError: (err, msg) =>
+            dev.log('[AgoraBloc] ❌ screen share error: $err $msg'),
+      ));
+
+      // Start screen capture — Android handles MediaProjection internally
+      await engine.startScreenCapture(
+        const ScreenCaptureParameters2(
+          captureAudio: false,
+          captureVideo: true,
+        ),
+      );
+
+      await engine.joinChannel(
+        token: tokenResult.token,
+        channelId: ch,
+        uid: tokenResult.uid,
+        options: const ChannelMediaOptions(
+          publishScreenCaptureVideo: true,
+          publishScreenCaptureAudio: false,
+          publishCameraTrack: false,
+          publishMicrophoneTrack: false,
+          clientRoleType: ClientRoleType.clientRoleBroadcaster,
+          channelProfile:
+              ChannelProfileType.channelProfileLiveBroadcasting,
+        ),
+      );
+
+      final session = StreamSession(
+        engine: engine,
+        channelName: ch,
+        isPublisher: true,
+        remoteUid: null,
+        audioEnabled: false,
+        isFrontCamera: false,
+        isScreenShare: true,
+      );
+
+      final newSessions = Map<String, StreamSession>.from(_ms.sessions);
+      newSessions[ch] = session;
+      final newLoading = Map<String, bool>.from(_ms.loading)..remove(ch);
+      emit(_ms.copyWith(sessions: newSessions, loading: newLoading));
+      dev.log('[AgoraBloc] Screen share session emitted');
+    } catch (e) {
+      dev.log('[AgoraBloc] ❌ screen share exception: $e');
+      emit(_ms.copyWith(
+        loading: {..._ms.loading, ch: false},
+        errors: {..._ms.errors, ch: e.toString()},
+      ));
+    }
+  }
+
+  Future<void> _onScreenShareStop(
+      AgoraScreenShareStopped event, Emitter<AgoraState> emit) async {
+    final ch = '${event.channelName}_screen';
+    dev.log('[AgoraBloc] Screen share stop: $ch');
+    await _engines[ch]?.stopScreenCapture();
+    await _engines[ch]?.leaveChannel();
+    await _engines[ch]?.release();
+    _engines.remove(ch);
+
+    final newSessions = Map<String, StreamSession>.from(_ms.sessions)
+      ..remove(ch);
+    emit(_ms.copyWith(sessions: newSessions));
   }
 }

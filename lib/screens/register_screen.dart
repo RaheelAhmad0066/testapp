@@ -11,14 +11,15 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+  final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-  String _role = 'user';
   bool _obscure = true;
 
   @override
   void dispose() {
+    _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passCtrl.dispose();
     super.dispose();
@@ -27,7 +28,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void _register() {
     if (!_formKey.currentState!.validate()) return;
     context.read<AuthBloc>().add(
-          AuthRegisterRequested(_emailCtrl.text, _passCtrl.text, _role),
+          AuthRegisterRequested(
+              _nameCtrl.text, _emailCtrl.text, _passCtrl.text),
         );
   }
 
@@ -37,7 +39,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: BlocConsumer<AuthBloc, AuthState>(
         listener: (context, state) {
           if (state is AuthAuthenticated) {
-            context.go(state.role == 'owner' ? '/owner' : '/user');
+            // Register always creates user role
+            context.go('/user');
           }
           if (state is AuthError) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -63,13 +66,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         Icon(Icons.person_add_rounded,
                             size: 80, color: Colors.white),
                         SizedBox(height: 24),
-                        Text('Join Surveillance',
+                        Text('Create Account',
                             style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 28,
                                 fontWeight: FontWeight.bold)),
                         SizedBox(height: 8),
-                        Text('Create your account',
+                        Text('Join the surveillance network',
                             style: TextStyle(
                                 color: Colors.white70, fontSize: 15)),
                       ],
@@ -84,14 +87,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         padding: const EdgeInsets.all(40),
                         child: _RegisterForm(
                           formKey: _formKey,
+                          nameCtrl: _nameCtrl,
                           emailCtrl: _emailCtrl,
                           passCtrl: _passCtrl,
                           obscure: _obscure,
                           loading: loading,
-                          role: _role,
                           onToggleObscure: () =>
                               setState(() => _obscure = !_obscure),
-                          onRoleChanged: (r) => setState(() => _role = r),
                           onRegister: _register,
                         ),
                       ),
@@ -107,7 +109,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               children: [
                 Container(
                   width: double.infinity,
-                  height: 240,
+                  height: 220,
                   decoration: const BoxDecoration(
                     gradient: kGradient,
                     borderRadius: BorderRadius.only(
@@ -141,14 +143,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 _RegisterForm(
                   formKey: _formKey,
+                  nameCtrl: _nameCtrl,
                   emailCtrl: _emailCtrl,
                   passCtrl: _passCtrl,
                   obscure: _obscure,
                   loading: loading,
-                  role: _role,
                   onToggleObscure: () =>
                       setState(() => _obscure = !_obscure),
-                  onRoleChanged: (r) => setState(() => _role = r),
                   onRegister: _register,
                 ),
               ],
@@ -160,27 +161,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
-// ── Register form ─────────────────────────────────────────────────────────────
 class _RegisterForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
+  final TextEditingController nameCtrl;
   final TextEditingController emailCtrl;
   final TextEditingController passCtrl;
   final bool obscure;
   final bool loading;
-  final String role;
   final VoidCallback onToggleObscure;
-  final ValueChanged<String> onRoleChanged;
   final VoidCallback onRegister;
 
   const _RegisterForm({
     required this.formKey,
+    required this.nameCtrl,
     required this.emailCtrl,
     required this.passCtrl,
     required this.obscure,
     required this.loading,
-    required this.role,
     required this.onToggleObscure,
-    required this.onRoleChanged,
     required this.onRegister,
   });
 
@@ -204,6 +202,18 @@ class _RegisterForm extends StatelessWidget {
                 style: TextStyle(
                     color: AppColors.textSecondary, fontSize: 13)),
             const SizedBox(height: 28),
+
+            // Name field
+            _Field(
+              controller: nameCtrl,
+              label: 'Full Name',
+              icon: Icons.person_outline_rounded,
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? 'Enter your name' : null,
+            ),
+            const SizedBox(height: 16),
+
+            // Email field
             _Field(
               controller: emailCtrl,
               label: 'Email',
@@ -213,6 +223,8 @@ class _RegisterForm extends StatelessWidget {
                   v == null || !v.contains('@') ? 'Enter valid email' : null,
             ),
             const SizedBox(height: 16),
+
+            // Password field
             _Field(
               controller: passCtrl,
               label: 'Password',
@@ -229,37 +241,15 @@ class _RegisterForm extends StatelessWidget {
               validator: (v) =>
                   v == null || v.length < 6 ? 'Min 6 characters' : null,
             ),
-            const SizedBox(height: 20),
-            const Text('Select Role',
-                style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500)),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                _RoleTile(
-                  label: 'Owner',
-                  icon: Icons.admin_panel_settings_outlined,
-                  selected: role == 'owner',
-                  onTap: () => onRoleChanged('owner'),
-                ),
-                const SizedBox(width: 12),
-                _RoleTile(
-                  label: 'User',
-                  icon: Icons.person_outline_rounded,
-                  selected: role == 'user',
-                  onTap: () => onRoleChanged('user'),
-                ),
-              ],
-            ),
             const SizedBox(height: 28),
+
             _GradientButton(
               label: 'Create Account',
               loading: loading,
               onTap: onRegister,
             ),
             const SizedBox(height: 20),
+
             Center(
               child: TextButton(
                 onPressed: () => context.go('/login'),
@@ -280,63 +270,6 @@ class _RegisterForm extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Shared widgets ────────────────────────────────────────────────────────────
-class _RoleTile extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _RoleTile({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.primary.withValues(alpha: 0.08)
-                : const Color(0xFFF5F8FF),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? AppColors.primary : Colors.transparent,
-              width: 1.5,
-            ),
-          ),
-          child: Column(
-            children: [
-              Icon(icon,
-                  color: selected
-                      ? AppColors.primary
-                      : AppColors.textSecondary,
-                  size: 26),
-              const SizedBox(height: 6),
-              Text(label,
-                  style: TextStyle(
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
-                    fontSize: 13,
-                    fontWeight:
-                        selected ? FontWeight.w600 : FontWeight.normal,
-                  )),
-            ],
-          ),
         ),
       ),
     );

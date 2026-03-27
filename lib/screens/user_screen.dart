@@ -8,6 +8,7 @@ import '../blocs/permission/permission_bloc.dart';
 import '../blocs/stream_request/stream_request_bloc.dart';
 import '../core/theme/app_theme.dart';
 import '../services/background_service.dart';
+import '../services/screen_share_service.dart';
 import '../widgets/agora_video_stub.dart';
 
 // Only import Agora on non-web
@@ -273,6 +274,11 @@ class _StreamSection extends StatelessWidget {
                           style: TextStyle(
                               color: AppColors.textSecondary, fontSize: 11),
                         ),
+                        if (!kIsWeb) ...[
+                          const SizedBox(height: 12),
+                          _ScreenShareButton(
+                              channelName: reqState.channelName),
+                        ],
                       ],
                     ),
                   ),
@@ -617,6 +623,71 @@ class _InfoChip extends StatelessWidget {
                   fontWeight: FontWeight.w500)),
         ],
       ),
+    );
+  }
+}
+
+// ── Screen Share Button ───────────────────────────────────────────────────────
+class _ScreenShareButton extends StatelessWidget {
+  final String channelName;
+  const _ScreenShareButton({required this.channelName});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<AgoraBloc, AgoraState>(
+      builder: (context, state) {
+        final ms = state as AgoraMultiState;
+        final screenCh = '${channelName}_screen';
+        final isSharing = ms.sessions.containsKey(screenCh);
+
+        return SizedBox(
+          width: double.infinity,
+          child: isSharing
+              ? OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AppColors.error),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  icon: const Icon(Icons.stop_screen_share_rounded,
+                      size: 18, color: AppColors.error),
+                  label: const Text('Stop Screen Share',
+                      style: TextStyle(color: AppColors.error)),
+                  onPressed: () async {
+                    await stopScreenShare();
+                    if (!context.mounted) return;
+                    context
+                        .read<AgoraBloc>()
+                        .add(AgoraScreenShareStopped(channelName));
+                  },
+                )
+              : ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF6C3FC5),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  icon: const Icon(Icons.screen_share_rounded,
+                      size: 18, color: Colors.white),
+                  label: const Text('Share Screen',
+                      style: TextStyle(color: Colors.white)),
+                  onPressed: () async {
+                    final ok = await requestScreenShare();
+                    if (!ok) return;
+                    if (!context.mounted) return;
+                    context
+                        .read<AgoraBloc>()
+                        .add(AgoraScreenShareStarted(
+                          channelName,
+                          resultCode: 0,
+                          intentData: '',
+                        ));
+                  },
+                ),
+        );
+      },
     );
   }
 }
